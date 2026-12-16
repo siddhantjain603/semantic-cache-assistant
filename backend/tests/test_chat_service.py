@@ -377,3 +377,29 @@ def test_ask_handles_concurrent_requests():
     assert service.llm.generate_response.call_count == 10
     assert service.semantic_cache.store.call_count == 10
     assert service.analytics.record_request.call_count == 10
+
+
+# Regression: the in-memory fallback must return the same keys as RedisVL, or a HIT crashes ask().
+def test_ask_returns_a_cache_hit_from_the_in_memory_fallback(monkeypatch):
+    import numpy as np
+
+    from backend.app.services.chat import ChatService
+    from backend.app.services.semantic_cache import SemanticCacheService
+
+    service = ChatService()
+    memory = SemanticCacheService()
+    memory.use_redis = False
+    monkeypatch.setattr(memory, "_embed", lambda text: np.array([1.0, 0.0], dtype=np.float32))
+    service.semantic_cache = memory
+    service.llm = MagicMock()
+    service.llm.generate_response.return_value = "Go to Settings."
+    service.analytics = MagicMock()
+
+    first = service.ask("How do I reset my password?")
+    second = service.ask("How can I reset my password?")
+
+    assert first["cache_hit"] is False
+    assert second["cache_hit"] is True
+    assert second["answer"] == "Go to Settings."
+    assert second["distance"] == 0.0 or second["distance"] < 1e-6
+    assert service.llm.generate_response.call_count == 1
