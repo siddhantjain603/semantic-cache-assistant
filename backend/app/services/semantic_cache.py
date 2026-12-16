@@ -88,7 +88,7 @@ class SemanticCacheService:
             return [{
                 "prompt": self._mem_prompts[best_idx],
                 "response": self._mem_responses[best_idx],
-                "distance": dists[best_idx],
+                "vector_distance": dists[best_idx],
             }]
         return []
 
