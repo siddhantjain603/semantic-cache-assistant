@@ -6,6 +6,7 @@ from redisvl.extensions.cache.llm import SemanticCache
 from backend.app.core.exceptions import ServiceUnavailableError
 from backend.app.dependencies.resources import resources
 from backend.app.services.vectorizer import SharedEmbeddingVectorizer
+from core.similarity import nearest
 
 
 class SemanticCacheService:
@@ -45,12 +46,6 @@ class SemanticCacheService:
     def _embed(self, question: str):
         return np.array(resources.embedding_model.encode(question), dtype=np.float32)
 
-    @staticmethod
-    def _cosine_distance(a: np.ndarray, b: np.ndarray) -> float:
-        # RedisVL uses cosine distance = 1 - cosine_similarity
-        denom = (np.linalg.norm(a) * np.linalg.norm(b)) + 1e-8
-        return float(1.0 - (np.dot(a, b) / denom))
-
     def store(self, question: str, answer: str) -> str:
         embedding = self._embed(question)
 
@@ -80,15 +75,15 @@ class SemanticCacheService:
             )
 
         # In-memory path
-        if not self._mem_vectors:
+        found = nearest(embedding, self._mem_vectors)
+        if found is None:
             return []
-        dists = [self._cosine_distance(embedding, v) for v in self._mem_vectors]
-        best_idx = int(np.argmin(dists))
-        if dists[best_idx] <= thresh:
+        best_idx, best_dist = found
+        if best_dist <= thresh:
             return [{
                 "prompt": self._mem_prompts[best_idx],
                 "response": self._mem_responses[best_idx],
-                "vector_distance": dists[best_idx],
+                "vector_distance": best_dist,
             }]
         return []
 
