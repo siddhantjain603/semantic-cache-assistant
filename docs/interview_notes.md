@@ -50,7 +50,7 @@ HuggingFace Spaces was tried first and blocked by a CPU quota (403), so Streamli
 1. **Linear scan** in portfolio mode: O(n) distance per query. Fine for hundreds of entries, wrong for millions. Redis uses an index.
 2. **Cache key is the question only.** No user, product or language in the key. Two users asking the same words with different context get the same answer.
 3. **Stale answers.** The portfolio cache has no TTL. The Redis cache has a 24 h TTL.
-4. **Logic duplicated** in `core/cache.py` and `backend/.../semantic_cache.py`. Changes must be made twice.
+4. **Logic was duplicated** in `core/cache.py` and the backend fallback. I moved the nearest-match code into `core/similarity.py`, used by both, so a change is made once. The Redis path (RedisVL) still has its own search.
 5. **Bug found and fixed (PR for `fix-memory-distance`):** `ChatService.ask` reads `result["vector_distance"]`, but the in-memory fallback returned `distance`. Without Redis a cache HIT through FastAPI raised `KeyError`. The live Streamlit app uses `core/cache.py`, so it was never affected. Found by reading the code while writing these notes; a regression test now covers it. Good story: tests existed for the Redis path only.
 6. Embedding model is small. Paraphrases in other languages or long questions work worse.
 
