@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     EMBEDDING_DIMENSION: int = 384
 
     CACHE_NAME: str = "semantic-cache-assistant"
-    CACHE_DISTANCE_THRESHOLD: float = 0.60
+    CACHE_DISTANCE_THRESHOLD: float = 0.25
     CACHE_TTL: int = 86400
 
     model_config = SettingsConfigDict(
