@@ -48,6 +48,10 @@ HuggingFace Spaces was tried first and blocked by a CPU quota (403), so Streamli
 
 ## Weaknesses I know about (say these before they ask)
 1. **Linear scan** in portfolio mode: O(n) distance per query. Fine for hundreds of entries, wrong for millions. Redis uses an index.
+   - Hit or miss, the scan always compares against every stored vector (no early exit), because finding the nearest needs all of them.
+   - Measured with `nearest()` on random 384-dimension vectors (one sandbox run, so the absolute numbers will differ on another machine): about 0.8 ms at 100 entries, 3 ms at 1,000, 23 ms at 10,000 and 250 ms at 100,000. A NumPy matrix version was about 1 to 3 times faster but is still O(n).
+   - So at 100 entries the search is about 1 ms and the 50 to 58 ms lookup is mostly the embedding call. This split is my inference; the benchmark did not time them separately.
+   - Fix when the cache grows past a few thousand entries: a vector index (HNSW in Redis Stack, already used in production mode), plus a size limit with eviction.
 2. **Cache key is the question only.** No user, product or language in the key. Two users asking the same words with different context get the same answer.
 3. **Stale answers.** The portfolio cache has no TTL. The Redis cache has a 24 h TTL.
 4. **Logic was duplicated** in `core/cache.py` and the backend fallback. I moved the nearest-match code into `core/similarity.py`, used by both, so a change is made once. The Redis path (RedisVL) still has its own search.
